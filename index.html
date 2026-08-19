@@ -1549,7 +1549,128 @@
     .delete-modal-actions .confirm-delete:hover {
       background: linear-gradient(135deg, rgba(255, 154, 158, 0.95), rgba(255, 182, 193, 0.95));
     }
-    
+
+    /* ===== 编辑/删除密码门（留言板/时光轴/照片墙/倒计时/纪念日/心愿清单共用） ===== */
+    .edit-guard-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px 14vh; /* 底部多留白：手机键盘弹起时卡片不被顶飞 */
+      background: rgba(45, 45, 90, 0.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.28s ease, visibility 0s linear 0.28s;
+    }
+
+    .edit-guard-overlay.active {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transition: opacity 0.28s ease;
+    }
+
+    .edit-guard-card {
+      width: 100%;
+      max-width: 340px;
+      padding: 28px 24px 24px;
+      text-align: center;
+      background: linear-gradient(160deg, #fffef9 0%, #fdf9ef 60%, #fbeeef 100%);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      border-radius: 24px;
+      box-shadow: 0 18px 50px rgba(138, 75, 92, 0.22);
+      transform: scale(0.9);
+      opacity: 0;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.25s ease;
+    }
+
+    .edit-guard-overlay.active .edit-guard-card {
+      transform: scale(1);
+      opacity: 1;
+    }
+
+    .edit-guard-badge {
+      width: 52px;
+      height: 52px;
+      margin: 0 auto 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, rgba(190, 80, 111, 0.14), rgba(255, 154, 158, 0.22));
+      border: 1px solid rgba(190, 80, 111, 0.22);
+      box-shadow: 0 6px 16px rgba(190, 80, 111, 0.16);
+    }
+
+    .edit-guard-title {
+      font-size: 19px;
+      color: #8a4b5c;
+      margin-bottom: 6px;
+    }
+
+    .edit-guard-sub {
+      font-size: 13px;
+      color: rgba(138, 75, 92, 0.72);
+      margin-bottom: 16px;
+    }
+
+    .edit-guard-input {
+      background: rgba(255, 255, 255, 0.75);
+      border-color: rgba(190, 80, 111, 0.25);
+      text-align: center;
+      letter-spacing: 0.3em;
+    }
+
+    .edit-guard-error {
+      min-height: 22px;
+      margin-top: 6px;
+      font-size: 13px;
+      color: #be506f;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .edit-guard-error.visible { opacity: 1; }
+
+    .edit-guard-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 4px;
+    }
+
+    .edit-guard-actions .btn {
+      min-height: 44px;
+      padding: 10px 22px;
+      font-size: 14px;
+    }
+
+    .edit-guard-actions .btn:not(.btn-primary) {
+      background: rgba(190, 80, 111, 0.08);
+      border-color: rgba(190, 80, 111, 0.22);
+    }
+
+    @keyframes editGuardShake {
+      0%, 100% { transform: scale(1) translateX(0); }
+      20% { transform: scale(1) translateX(-8px); }
+      40% { transform: scale(1) translateX(7px); }
+      60% { transform: scale(1) translateX(-5px); }
+      80% { transform: scale(1) translateX(4px); }
+    }
+
+    .edit-guard-card.shake { animation: editGuardShake 0.35s ease; }
+
+    @media (max-width: 480px) {
+      .edit-guard-card { padding: 24px 20px 20px; }
+      .edit-guard-actions .btn { flex: 1; }
+    }
+
     /* Timeline */
     .timeline-wrapper {
       position: relative;
@@ -6186,6 +6307,23 @@
       </div>
     </div>
   </div>
+
+  <!-- Edit Guard Modal（编辑/删除前的密码门，六个板块共用这一套 DOM） -->
+  <div class="edit-guard-overlay" id="edit-guard-overlay">
+    <div class="edit-guard-card" id="edit-guard-card">
+      <div class="edit-guard-badge" aria-hidden="true">💌</div>
+      <h3 class="edit-guard-title font-wenkai">需要密码 🔒</h3>
+      <p class="edit-guard-sub font-wenkai">编辑或删除回忆前，先对个暗号～</p>
+      <form id="edit-guard-form" autocomplete="off">
+        <input type="password" class="input edit-guard-input" id="edit-guard-input" placeholder="输入暗号" autocomplete="off" inputmode="numeric">
+        <div class="edit-guard-error font-wenkai" id="edit-guard-error">密码不对哦，再想想～</div>
+        <div class="edit-guard-actions">
+          <button type="button" class="btn" id="edit-guard-cancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="edit-guard-confirm">确认</button>
+        </div>
+      </form>
+    </div>
+  </div>
   
   <!-- Memory Modal -->
   <div class="memory-overlay" id="memory-modal">
@@ -7214,7 +7352,7 @@
       const id = btn.dataset.id;
       const action = btn.dataset.action;
       if (action === 'delete') {
-        openDeleteModal('真的要删掉这条甜蜜回忆吗？💔', () => deleteMessage(id));
+        requireEditGuard(() => openDeleteModal('真的要删掉这条甜蜜回忆吗？💔', () => deleteMessage(id)));
       } else if (action === 'reply') {
         toggleReplyForm(id);
       } else if (action === 'pin') {
@@ -7479,6 +7617,80 @@
       }
       closeDeleteModal();
     }
+
+    // ===== 编辑/删除密码门（六个板块共用；只存 SHA-256 哈希，不存明文，不记验证状态） =====
+    const EDIT_GUARD_HASH = '3324dab86f4dcdf48ba8ed6d736dcf050f09a23bf617c7d3579224548269ba1f';
+    let editGuardCallback = null;
+
+    async function hashEditGuardInput(text) {
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // 点编辑/删除按钮时调用：先弹密码框，验证通过才执行 onSuccess
+    function requireEditGuard(onSuccess) {
+      const overlay = document.getElementById('edit-guard-overlay');
+      if (!overlay) { if (typeof onSuccess === 'function') onSuccess(); return; }
+      editGuardCallback = (typeof onSuccess === 'function') ? onSuccess : null;
+      const input = document.getElementById('edit-guard-input');
+      const error = document.getElementById('edit-guard-error');
+      if (input) input.value = '';
+      if (error) error.classList.remove('visible');
+      overlay.classList.add('active');
+      // 同步 focus：保持在点击手势链内，手机端才能唤起系统键盘
+      if (input) input.focus();
+    }
+
+    // 关闭即放弃：清空回调，不执行任何改动；每次打开都需重新输入
+    function closeEditGuard() {
+      editGuardCallback = null;
+      const overlay = document.getElementById('edit-guard-overlay');
+      if (overlay) overlay.classList.remove('active');
+    }
+
+    async function submitEditGuard() {
+      const input = document.getElementById('edit-guard-input');
+      const error = document.getElementById('edit-guard-error');
+      const card = document.getElementById('edit-guard-card');
+      if (!input) return;
+      let ok = false;
+      try {
+        ok = (await hashEditGuardInput(input.value)) === EDIT_GUARD_HASH;
+      } catch (e) {
+        console.error(e);
+      }
+      if (ok) {
+        const cb = editGuardCallback;
+        closeEditGuard();
+        if (cb) cb();
+      } else {
+        if (error) error.classList.add('visible');
+        input.value = '';
+        input.focus();
+        if (card) {
+          card.classList.remove('shake');
+          void card.offsetWidth; // 强制重排以重播抖动动画
+          card.classList.add('shake');
+        }
+      }
+    }
+
+    document.getElementById('edit-guard-form').addEventListener('submit', (e) => {
+      e.preventDefault(); // 回车 = 确认
+      submitEditGuard();
+    });
+    document.getElementById('edit-guard-cancel').addEventListener('click', closeEditGuard);
+    document.getElementById('edit-guard-overlay').addEventListener('click', (e) => {
+      if (e.target.id === 'edit-guard-overlay') closeEditGuard(); // 点遮罩空白 = 放弃
+    });
+    // 此监听注册在全局 Esc 处理之前，密码框开着时 Esc 只关密码框，不波及底层
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      const overlay = document.getElementById('edit-guard-overlay');
+      if (!overlay || !overlay.classList.contains('active')) return;
+      e.stopImmediatePropagation();
+      closeEditGuard();
+    });
     
     function toggleMessageInputBar(show) {
       const bar = document.getElementById('message-input-bar');
@@ -7700,7 +7912,7 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const item = btn.closest('.timeline-item');
-          openTimelineEditForm(item.dataset.eventId);
+          requireEditGuard(() => openTimelineEditForm(item.dataset.eventId));
         });
       });
       
@@ -7708,7 +7920,7 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           const item = btn.closest('.timeline-item');
-          deleteTimelineEvent(item.dataset.eventId);
+          requireEditGuard(() => deleteTimelineEvent(item.dataset.eventId));
         });
       });
       
@@ -8274,14 +8486,14 @@
       grid.querySelectorAll('.edit-photo-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          window.openPhotoEditForm(btn.dataset.id);
+          requireEditGuard(() => window.openPhotoEditForm(btn.dataset.id));
         });
       });
       
       grid.querySelectorAll('.delete-photo-btn').forEach(btn => {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
-          openDeleteModal('真的要删掉这张照片吗？📷', () => deletePhoto(btn.dataset.id));
+          requireEditGuard(() => openDeleteModal('真的要删掉这张照片吗？📷', () => deletePhoto(btn.dataset.id)));
         });
       });
       
@@ -8891,14 +9103,14 @@
       container.querySelectorAll('.countdown-action-btn.edit-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.id;
-          window.openCountdownEditForm(id);
+          requireEditGuard(() => window.openCountdownEditForm(id));
         });
       });
       
       container.querySelectorAll('.countdown-action-btn.delete-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.id;
-          openDeleteModal('真的要取消这份期待吗？⏰', () => deleteCountdown(id));
+          requireEditGuard(() => openDeleteModal('真的要取消这份期待吗？⏰', () => deleteCountdown(id)));
         });
       });
       
@@ -8936,7 +9148,7 @@
         btn.addEventListener('click', () => {
           const id = btn.dataset.id;
           if (btn.dataset.act === 'restore') restoreArchivedCountdown(id);
-          else openDeleteModal('真的要删除这段已抵达的纪念吗？🎉', () => deleteCountdown(id));
+          else requireEditGuard(() => openDeleteModal('真的要删除这段已抵达的纪念吗？🎉', () => deleteCountdown(id)));
         });
       });
     }
@@ -9511,14 +9723,14 @@
       container.querySelectorAll('.anni-action-btn.edit-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.id;
-          window.openAnniversaryEditForm(id);
+          requireEditGuard(() => window.openAnniversaryEditForm(id));
         });
       });
       
       container.querySelectorAll('.anni-action-btn.delete-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           const id = btn.dataset.id;
-          openDeleteModal('真的要抹去这个回忆吗？🎂', () => deleteAnniversary(id));
+          requireEditGuard(() => openDeleteModal('真的要抹去这个回忆吗？🎂', () => deleteAnniversary(id)));
         });
       });
       
@@ -9725,8 +9937,8 @@
           const act = btn.dataset.act;
           if (act === 'complete') completeWishWithCeremony(id);
           else if (act === 'uncomplete') uncompleteWish(id);
-          else if (act === 'edit') window.openWishEditForm(id);
-          else if (act === 'delete') openDeleteModal('真的要删掉这个心愿吗？⭐', () => deleteWish(id));
+          else if (act === 'edit') requireEditGuard(() => window.openWishEditForm(id));
+          else if (act === 'delete') requireEditGuard(() => openDeleteModal('真的要删掉这个心愿吗？⭐', () => deleteWish(id)));
         });
       });
     }
@@ -10929,7 +11141,7 @@
         it.addEventListener('click', (e) => {
           if (e.target.closest('.anni-actions') || e.target.closest('.anni-edit-form')) return;
           const id = it.dataset.anniversaryId;
-          if (id) window.openAnniversaryEditForm(id);
+          if (id) requireEditGuard(() => window.openAnniversaryEditForm(id));
         });
       });
       
