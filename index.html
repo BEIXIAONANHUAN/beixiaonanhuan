@@ -1671,6 +1671,133 @@
       .edit-guard-actions .btn { flex: 1; }
     }
 
+    /* ===== 小宠物 emotion-ball（#pet-duo 由 JS 仅在 ≥768px 时创建，手机端无此元素） ===== */
+    #pet-duo {
+      position: fixed;
+      /* 常驻位 = 左下角贴底：左 24px、球体底部与视口底边齐平；左下无其他常驻元素。
+         剧情阶段由 JS 把球挂进对应页面改用 absolute 定位（见下方规则），
+         归位后挂回 body，回到这里的 fixed 常驻位 */
+      left: 24px;
+      bottom: 0;
+      z-index: 950; /* 低于 toast(1001) 与各类弹窗遮罩，高于页面内容 */
+      width: 308px;
+      height: 182px;
+      pointer-events: none; /* 仅球本身可点，容器不挡页面内容 */
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #pet-duo.pet-show { opacity: 1; }
+
+    /* 剧情阶段的"叠层遮挡"：欢迎页/密码页建立定位上下文，小球挂进页面作为 absolute 首子元素，
+       信封(.envelope)/密码卡片(.password-box)同为定位元素且 DOM 序在后 → 自然压住球体下半部分。
+       不裁切球体、不改信封与卡片的任何视觉样式；手机端无 #pet-duo 元素，这两条规则不产生效果 */
+    #landing-page, #password-page { position: relative; }
+    #landing-page #pet-duo, #password-page #pet-duo {
+      position: absolute;
+      bottom: auto;
+      z-index: 0; /* 高于页面背景，低于信封/密码卡片（同层 DOM 序在后者之上） */
+    }
+
+    /* 内层移动器：沉入/探出只动它，外层容器只负责吸附定位（叠层遮挡，不裁切） */
+    #pet-mover {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 20px;
+    }
+
+    /* 剧情阶段（未归位前）不可点击互动 */
+    #pet-duo.pet-no-touch .pet-ball { pointer-events: none; cursor: default; }
+
+    /* 单球 144px = 音乐按钮(48px)的三倍 */
+    #pet-duo .pet-ball {
+      width: 144px;
+      height: 144px;
+      flex: none;
+      pointer-events: auto;
+      cursor: pointer;
+      border-radius: 50%; /* 让可点区域贴合球形，方框四角点击穿透 */
+      transform-origin: 50% 85%; /* 点头等小动作绕身体底部转 */
+      touch-action: none; /* 平板上按住拖拽时不滚屏 */
+      transition: transform 0.5s cubic-bezier(0.25, 0.8, 0.35, 1); /* 小剧场剧本的小幅平移 */
+    }
+
+    /* ZZZ 睡眠粒子放大加浓：球内 SVG 里唯一的 text 元素就是 zzz（覆写库内浅灰小字，不影响其他表情） */
+    #pet-duo .pet-ball svg text {
+      font-size: 34px;
+      fill: #8a4b5c;
+      filter: drop-shadow(0 1px 1px rgba(255, 255, 255, 0.85));
+    }
+
+    /* 密码输错：两只球跟着卡片轻抖一下 */
+    @keyframes petShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-7px); }
+      50% { transform: translateX(6px); }
+      75% { transform: translateX(-3px); }
+    }
+    #pet-duo.pet-shake #pet-mover { animation: petShake 0.4s ease; }
+
+    /* 进入子板块：朝页面上方轻轻蹦一下 */
+    @keyframes petHop {
+      0%, 100% { transform: translateY(0); }
+      45% { transform: translateY(-16px); }
+    }
+    #pet-duo.pet-hop { animation: petHop 0.3s ease-out; }
+
+    /* 从子板块回首页：瞬时转身（scaleX 翻过去再翻回）+ 蹦一下归位 */
+    @keyframes petTurnHop {
+      0% { transform: scaleX(1) translateY(0); }
+      45% { transform: scaleX(-1) translateY(-13px); }
+      100% { transform: scaleX(1) translateY(0); }
+    }
+    #pet-duo.pet-turn-hop { animation: petTurnHop 0.33s ease-in-out; }
+
+    /* 密码输对：主演球点头致意 */
+    @keyframes petNod {
+      0%, 100% { transform: rotate(0); }
+      30% { transform: rotate(9deg); }
+      60% { transform: rotate(-4deg); }
+    }
+    #pet-duo .pet-ball.pet-nod { animation: petNod 0.55s ease-in-out 2; }
+
+    /* 拖拽松手：小幅落地回弹（作用在内层 mover） */
+    @keyframes petLand {
+      0%, 100% { transform: scale(1, 1); }
+      35% { transform: scale(1.1, 0.86); }
+      70% { transform: scale(0.96, 1.05); }
+    }
+    #pet-mover.pet-land { animation: petLand 0.38s ease-out; }
+
+    /* 亲亲剧本的小爱心粒子：从两球中间上方飘起淡出（引擎本身没有爱心粒子，自绘 SVG） */
+    .pet-heart {
+      position: absolute;
+      left: 50%;
+      top: 2px;
+      width: 30px;
+      height: 30px;
+      margin-left: -15px;
+      pointer-events: none;
+      animation: petHeartFloat 1.35s ease-out forwards;
+    }
+    .pet-heart svg { display: block; width: 100%; height: 100%; }
+    @keyframes petHeartFloat {
+      0% { transform: translateY(0) scale(0.4); opacity: 0; }
+      18% { opacity: 1; }
+      100% { transform: translateY(-54px) scale(1.05); opacity: 0; }
+    }
+
+    /* 出处标注：首页底部一行不显眼小字（元素本身仅电脑端由 JS 创建） */
+    #pet-credit {
+      margin-top: 28px;
+      text-align: center;
+      font-size: 11px;
+      color: rgba(45, 45, 90, 0.45);
+    }
+
     /* Timeline */
     .timeline-wrapper {
       position: relative;
@@ -7452,6 +7579,7 @@
         imageInput.value = '';
         autoResizeTextarea(input);
         showToast('留言发送成功 💌');
+        if (typeof window.__petReact === 'function') window.__petReact('send');
         // 微信通知对方（fire-and-forget，不 await，不影响后续刷新，失败静默）
         sendMessageWallPush(author, content, false, !!imageUrl);
         loadMessages();
@@ -7477,6 +7605,7 @@
         const { error } = await supabase.from('messages').delete().in('id', idsToDelete);
         if (error) throw error;
         showToast('回忆已珍藏 💌');
+        if (typeof window.__petReact === 'function') window.__petReact('delete');
         loadMessages();
         loadLatestMessage();
         loadMemorySources();
@@ -7566,6 +7695,7 @@
         const form = document.getElementById(`reply-form-${parentId}`);
         if (form) form.classList.remove('active');
         showToast('回复发送成功 💌');
+        if (typeof window.__petReact === 'function') window.__petReact('send');
         // 微信通知对方（fire-and-forget，不 await，不影响后续刷新，失败静默）
         sendMessageWallPush(author, content, true, false);
         await loadMessages();
@@ -7660,10 +7790,12 @@
         console.error(e);
       }
       if (ok) {
+        if (typeof window.__petReact === 'function') window.__petReact('guardOk');
         const cb = editGuardCallback;
         closeEditGuard();
         if (cb) cb();
       } else {
+        if (typeof window.__petReact === 'function') window.__petReact('guardFail');
         if (error) error.classList.add('visible');
         input.value = '';
         input.focus();
@@ -8333,6 +8465,7 @@
         }
         closeTimelineEditForm(eventId);
         showToast('时光已更新 ✨');
+        if (typeof window.__petReact === 'function') window.__petReact('edit');
         loadTimeline();
         loadMemorySources();
         return;
@@ -8348,6 +8481,7 @@
         if (error) throw error;
         closeTimelineEditForm(eventId);
         showToast('时光已更新 ✨');
+        if (typeof window.__petReact === 'function') window.__petReact('edit');
         loadTimeline();
         loadMemorySources();
       } catch (err) {
@@ -8363,6 +8497,7 @@
           const presets = loadTimelinePresets().filter(p => p.id !== eventId);
           saveLocalTimelinePresets(presets);
           showToast('时光已删除 🍃');
+          if (typeof window.__petReact === 'function') window.__petReact('delete');
           loadTimeline();
           loadMemorySources();
           return;
@@ -8376,6 +8511,7 @@
           const { error } = await supabase.from('timeline').delete().eq('id', eventId);
           if (error) throw error;
           showToast('时光已删除 🍃');
+          if (typeof window.__petReact === 'function') window.__petReact('delete');
           loadTimeline();
           loadMemorySources();
         } catch (err) {
@@ -8607,6 +8743,7 @@
           .eq('id', id);
         if (error) throw error;
         showToast('照片已更新 📸');
+        if (typeof window.__petReact === 'function') window.__petReact('edit');
         loadPhotos();
         loadMemorySources();
       } catch (e) {
@@ -8628,6 +8765,7 @@
         const { error } = await supabase.from('photos').delete().eq('id', id);
         if (error) throw error;
         showToast('照片已删除');
+        if (typeof window.__petReact === 'function') window.__petReact('delete');
         loadPhotos();
         loadMemorySources();
       } catch (e) {
@@ -9474,6 +9612,7 @@
         const { error } = await supabase.from('countdowns').delete().eq('id', id);
         if (error) throw error;
         showToast('倒计时已删除');
+        if (typeof window.__petReact === 'function') window.__petReact('delete');
         loadCountdowns();
       } catch (e) {
         console.error(e);
@@ -9551,6 +9690,7 @@
           if (error) throw error;
         }
         showToast('倒计时已更新 ⏱️');
+        if (typeof window.__petReact === 'function') window.__petReact('edit');
         loadCountdowns();
       } catch (e) {
         console.error(e);
@@ -9762,6 +9902,7 @@
         const { error } = await supabase.from('anniversaries').delete().eq('id', id);
         if (error) throw error;
         showToast('纪念日已删除');
+        if (typeof window.__petReact === 'function') window.__petReact('delete');
         loadAnniversaries();
       } catch (e) {
         console.error(e);
@@ -9822,6 +9963,7 @@
           .eq('id', id);
         if (error) throw error;
         showToast('纪念日已更新 🎂');
+        if (typeof window.__petReact === 'function') window.__petReact('edit');
         loadAnniversaries();
       } catch (e) {
         console.error(e);
@@ -9976,6 +10118,7 @@
         const { error } = await supabase.from('wishes').delete().eq('id', id);
         if (error) throw error;
         showToast('心愿已删除');
+        if (typeof window.__petReact === 'function') window.__petReact('delete');
         loadWishes();
       } catch (e) {
         console.error(e);
@@ -10009,6 +10152,7 @@
         const { error } = await supabase.from('wishes').update({ text }).eq('id', id);
         if (error) throw error;
         showToast('心愿已更新 ⭐');
+        if (typeof window.__petReact === 'function') window.__petReact('edit');
         loadWishes();
       } catch (e) {
         console.error(e);
@@ -10089,6 +10233,7 @@
             ? { ...w, completed: true, completed_date: today } : w);
           wishJustCompletedId = id;
           await done(true, '心愿实现啦 🎉');
+          if (typeof window.__petReact === 'function') window.__petReact('wishDone');
         } catch (e) {
           console.error(e);
           await done(false, '操作失败：' + (e.message || '未知错误'));
@@ -10177,6 +10322,7 @@
           ? { ...w, completed: true, completed_date: today } : w);
         wishJustCompletedId = id;
         await done(true, '心愿实现啦 🎉');
+        if (typeof window.__petReact === 'function') window.__petReact('wishDone');
       } catch (e) {
         console.error(e);
         await done(false, '操作失败：' + (e.message || '未知错误'));
@@ -10990,6 +11136,7 @@
       document.getElementById('anniversary-today-title').textContent = `今天是 ${escapeHtml(matched.title)}！🎉`;
       document.getElementById('anniversary-today-desc').textContent = matched.description || '和你一起的每一天，都是值得纪念的日子 💕';
       overlay.classList.add('active');
+      if (typeof window.__petReact === 'function') window.__petReact('arrive', 'anni-' + (matched.id || matched.title));
     }
     
     function closeAnniversaryToday() {
@@ -11030,6 +11177,7 @@
       document.getElementById('countdown-arrival-title').textContent = text.h;
       document.getElementById('countdown-arrival-desc').textContent = text.p;
       document.getElementById('countdown-arrival-overlay').classList.add('active');
+      if (typeof window.__petReact === 'function') window.__petReact('arrive', 'cd-' + item.id);
     }
     
     function closeCountdownArrival() {
@@ -11387,6 +11535,7 @@
           void pwBox.offsetWidth; // 强制重排，保证连续输错时动画重新触发
           pwBox.classList.add('shake');
         }
+        if (typeof window.__petPasswordError === 'function') window.__petPasswordError(); // 小宠物：跟着轻抖+疑惑
         return;
       }
       
@@ -11408,6 +11557,7 @@
       safeSetItem('identity', cred.identity);
       passwordInput.value = '';
       passwordError.classList.remove('show');
+      if (typeof window.__petPasswordSuccess === 'function') window.__petPasswordSuccess(cred.identity); // 小宠物：主演球点头致意
       initHome();
       showPage('home-page');
       await loadAnniversaries();
@@ -11530,6 +11680,7 @@
         form.reset();
         document.getElementById('timeline-add-modal').classList.remove('active');
         showToast('事件已添加 ⏳');
+        if (typeof window.__petReact === 'function') window.__petReact('send');
         loadTimeline();
         loadMemorySources();
       } catch (err) {
@@ -11564,6 +11715,7 @@
         form.reset();
         document.getElementById('photo-add-modal').classList.remove('active');
         showToast('照片已添加 📸');
+        if (typeof window.__petReact === 'function') window.__petReact('send');
         loadPhotos();
         loadMemorySources();
       } catch (err) {
@@ -11670,6 +11822,7 @@
         form.reset();
         document.getElementById('countdown-add-modal').classList.remove('active');
         showToast('倒计时已添加 ⏱️');
+        if (typeof window.__petReact === 'function') window.__petReact('add');
         loadCountdowns();
       } catch (err) {
         console.error(err);
@@ -11697,6 +11850,7 @@
         form.reset();
         document.getElementById('anniversary-add-modal').classList.remove('active');
         showToast('纪念日已添加 🎂');
+        if (typeof window.__petReact === 'function') window.__petReact('add');
         loadAnniversaries();
       } catch (err) {
         console.error(err);
@@ -11737,6 +11891,7 @@
         form.reset();
         document.getElementById('wish-add-modal').classList.remove('active');
         showToast('心愿已许下 🌟');
+        if (typeof window.__petReact === 'function') window.__petReact('add');
         loadWishes();
       } catch (err) {
         console.error(err);
@@ -11766,6 +11921,7 @@
         playMissRipples();
         await sendMiss(note);
         showToast('想念已发出 💌');
+        if (typeof window.__petReact === 'function') window.__petReact('miss');
         loadMissMessages();
       } catch (err) {
         console.error(err);
@@ -11858,6 +12014,771 @@
     initMusic();
     loadMemorySources(); // 预加载回忆数据源
     checkAuth();
+
+    // ===== 小宠物：emotion-ball 双球（含入场剧情链与板块切换过场） =====
+    // 开源项目 emotion-ball（github.com/sam70361/emotion-ball），许可：非商业学习交流
+    // 仅电脑端/平板（≥768px）启用：手机端连库脚本都不加载，DOM 中也不出现任何小球元素
+    window.PET_CONFIG = {
+      enabled: true,  // 小宠物总开关：false 时不加载脚本、不创建小球
+      theater: true,  // 剧情模式：入场剧情链（信封后探出→趴密码卡片装睡→咕噜滚落左下角）+ 板块切换过场 + 闲置小剧场
+      lite: false     // 【预留·未用】精简模式：低性能设备降级渲染
+    };
+    (function initPetDuo() {
+      if (!window.PET_CONFIG.enabled) return;
+      if (!window.matchMedia('(min-width: 768px)').matches) return;
+
+      // 按依赖顺序动态加载：rings → emotions → ball → engine（onload 链保证顺序）
+      const PET_SCRIPTS = ['rings', 'emotions', 'ball', 'engine'].map(n => `js/emotion-ball/${n}.js`);
+      function loadSequentially(i, done) {
+        if (i >= PET_SCRIPTS.length) { done(); return; }
+        const s = document.createElement('script');
+        s.src = PET_SCRIPTS[i];
+        s.async = false;
+        s.onload = () => loadSequentially(i + 1, done);
+        s.onerror = () => console.warn('[PetDuo] 脚本加载失败：' + PET_SCRIPTS[i]);
+        document.head.appendChild(s);
+      }
+      loadSequentially(0, setupPetDuo);
+
+      function setupPetDuo() {
+        if (!window.EmotionBall || typeof window.EmotionBall.create !== 'function') return;
+
+        // 容器与两只球：左蓝（北斗）右粉（笑笑），写死不随机；休息时 emotion '02' 面朝屏幕前方
+        const duo = document.createElement('div');
+        duo.id = 'pet-duo';
+        const mover = document.createElement('div'); // 沉入/探出只动内层 mover，外层容器只负责吸附定位
+        mover.id = 'pet-mover';
+        const beiSlot = document.createElement('div');
+        beiSlot.className = 'pet-ball';
+        const xiaoSlot = document.createElement('div');
+        xiaoSlot.className = 'pet-ball';
+        mover.appendChild(beiSlot);
+        mover.appendChild(xiaoSlot);
+        duo.appendChild(mover);
+
+        // idle:true = 默认 60s 放空(02)、180s 睡眠(00)
+        const beiBall = EmotionBall.create(beiSlot, { shape: 'blob', color: '#9fc6ea', idle: true, emotion: '02' });
+        const xiaoBall = EmotionBall.create(xiaoSlot, { shape: 'blob', color: '#e38aa5', idle: true, emotion: '02' });
+        const balls = [beiBall, xiaoBall];
+        const slots = [beiSlot, xiaoSlot];
+
+        // 出处标注（许可要求）：首页底部一行小字，仅电脑端会创建该元素
+        const homePage = document.getElementById('home-page');
+        if (homePage && !document.getElementById('pet-credit')) {
+          const credit = document.createElement('div');
+          credit.id = 'pet-credit';
+          credit.className = 'font-system';
+          credit.textContent = '小宠物来自开源项目 emotion-ball（github.com/sam70361/emotion-ball）';
+          homePage.appendChild(credit);
+        }
+
+        // ---------- 剧情状态 ----------
+        // 尺寸常量：单球 144px（= 音乐按钮 48px 的三倍），容器 308×182，归位后球体底部与视口底边齐平
+        const DUO_W = 308, DUO_H = 182;
+        const CLIP_LANDING = 42;  // 信封阶段：容器底部与信封上沿的重叠高度（≈球体 29%，被信封自然遮住，眼睛完整露出）
+        const CLIP_PASSWORD = 29; // 密码页阶段：卡片只遮住球体下方约五分之一（≈29px），眼睛和表情完整清晰露出
+        const SINK_Y = 170;       // 沉入/探出的竖直行程（大于球高 144，保证完全藏到遮挡物后面）
+        // stage: 'landing'（躲在信封后）→ 'password'（趴密码卡片装睡）→ 'free'（归位左下角，可互动）
+        const theaterOn = !!window.PET_CONFIG.theater;
+        let stage = 'free';
+        let stageToken = 0;       // 每次进新阶段 +1，旧阶段未完成的动画回调自动作废
+        let wrongPwCount = 0;     // 连续输错次数：满 3 次表情升级；输对清零
+        let landingLookTimer = 0; // 信封阶段"偶尔好奇张望"计时器
+
+        const isInteractive = () => stage === 'free';
+
+        function setStage(next) {
+          stage = next;
+          stageToken++;
+          duo.classList.toggle('pet-no-touch', next !== 'free');
+        }
+
+        function replayClass(el, cls) {
+          el.classList.remove(cls);
+          void el.offsetWidth; // 强制重排以重播动画
+          el.classList.add(cls);
+        }
+        // 过场动画播完自动摘类，避免影响后续 transform 操作（shake/land 作用在内层 mover 上，事件会冒泡到 duo）
+        duo.addEventListener('animationend', (e) => {
+          if (e.target === duo) duo.classList.remove('pet-hop', 'pet-turn-hop');
+          if (e.target === mover) { duo.classList.remove('pet-shake'); mover.classList.remove('pet-land'); }
+        });
+        slots.forEach(s => s.addEventListener('animationend', () => s.classList.remove('pet-nod')));
+
+        // ---------- 眼睛跟随鼠标：pointermove + rAF 节流；归位后且无演出时生效 ----------
+        let pendingPoint = null;
+        let gazeRaf = 0;
+        window.addEventListener('pointermove', (e) => {
+          if (!isInteractive() || showPrio !== -1) return; // 演出期间眼睛按剧本走，不跟随鼠标
+          pendingPoint = { x: e.clientX, y: e.clientY };
+          if (gazeRaf) return;
+          gazeRaf = requestAnimationFrame(() => {
+            gazeRaf = 0;
+            if (!pendingPoint || showPrio !== -1 || !isInteractive()) return;
+            const p = pendingPoint;
+            for (let i = 0; i < 2; i++) {
+              const r = slots[i].getBoundingClientRect();
+              balls[i].setGaze((p.x - (r.left + r.width / 2)) / 240, (p.y - (r.top + r.height / 2)) / 240);
+            }
+          });
+        }, { passive: true });
+
+        // ---------- 点击互动：单击卖萌 / 双击滚回左下角（300ms 内第二次点击成立则取消单击动作） ----------
+        const CUTE_EMOTIONS = ['10', '13', '14']; // 开心 / 惊讶 / 害羞
+        slots.forEach((slot, i) => {
+          slot.addEventListener('click', () => {
+            if (!isInteractive()) return;
+            if (performance.now() < suppressClickUntil) return; // 拖拽松手后的残余 click 不触发
+            if (clickTimer) { // 双击成立：取消单击，两只一起滚回初始位
+              clearTimeout(clickTimer);
+              clickTimer = 0;
+              rollBackHome();
+              return;
+            }
+            clickTimer = setTimeout(() => { clickTimer = 0; singleClickCute(i); }, 300);
+          });
+        });
+
+        // ---------- 页面隐藏时两只球休眠并暂停小剧场排期，重新显示时恢复 ----------
+        document.addEventListener('visibilitychange', () => {
+          const on = !document.hidden;
+          balls.forEach(b => b.setActive(on));
+          if (on) scheduleTheater(); // 回到页面：恢复小剧场排期（函数内部有阶段/演出守卫）
+        });
+
+        // ==================== 入场剧情链（可复位状态机） ====================
+        // 遮挡靠"叠层"不靠裁切：剧情阶段容器挂进当前 section 作为 absolute 首子元素（z-index 0），
+        // 信封/密码卡片同为定位元素且 DOM 序在后 → 自然压住球体下半部分。允许重叠，零缝隙；
+        // 信封与卡片本身的视觉样式一行未改。归位后挂回 body，回到 CSS 常驻位（左下角贴底，fixed）。
+        // 每次切入剧情页都走同一条路：竖直沉到遮挡物后面（看不见）→ 吸附锚点 → 统一探出动画。
+        const landingSection = document.getElementById('landing-page');
+        const passwordSection = document.getElementById('password-page');
+
+        function cancelStageMotions() {
+          duo.getAnimations().forEach(a => a.cancel());
+          mover.getAnimations().forEach(a => a.cancel());
+          duo.style.transform = '';
+          mover.style.transform = '';
+          clearTimeout(landingLookTimer);
+          clearTimeout(theaterTimer);   // 进入剧情页：小剧场停排
+          stopTheaterAct();             // 打断正在演的小剧场并复位剧本位移
+          clearTimeout(showRevertTimer);
+          showSeq++;                    // 作废旧演出的收尾计时
+          showPrio = -1;
+        }
+
+        // 剧情阶段把球挂进指定页面最前面（absolute 参与该页层叠，信封/卡片在 DOM 序上压过它）；
+        // 归位/自由阶段挂回 body（fixed 常驻，z-index 950）
+        function mountDuo(parent) {
+          if (!parent) return;
+          if (parent === document.body) {
+            if (duo.parentNode !== document.body) document.body.appendChild(duo);
+          } else if (duo.parentNode !== parent || duo.previousSibling) {
+            parent.insertBefore(duo, parent.firstChild);
+          }
+        }
+
+        // 瞬移定位（无过渡）：x/y 为容器左上角在当前定位上下文里的坐标（相对挂接的 section）；
+        // 同时记下视口坐标，供 rollHome 在旧页面已隐藏、量不到位置时用作滚动起点
+        let lastParkVX = 0, lastParkVY = 0;
+        function parkInstant(x, y) {
+          duo.style.transition = 'none';
+          duo.style.left = x + 'px';
+          duo.style.top = y + 'px';
+          duo.style.bottom = 'auto';
+          void duo.offsetWidth;
+          const dr = duo.getBoundingClientRect();
+          lastParkVX = dr.left;
+          lastParkVY = dr.top;
+          duo.style.transition = '';
+        }
+
+        // 统一探出（欢迎页/密码页共用）：从遮挡物后竖直升起（约 500ms 缓出，像慢慢探头），
+        // 完全探出后切 13 惊讶约 600ms，再由 onSettle 分页面收尾。全程只竖直运动，不横向移动。
+        function petPopUp(onSettle) {
+          const token = stageToken;
+          mover.style.transform = `translateY(${SINK_Y}px)`; // 预沉：完全被遮挡物挡住
+          void mover.offsetWidth;
+          const pop = mover.animate([
+            { transform: `translateY(${SINK_Y}px)` },
+            { transform: 'translateY(0px)' }
+          ], { duration: 500, easing: 'cubic-bezier(0.25, 0.8, 0.35, 1)', fill: 'both' });
+          pop.onfinish = () => {
+            pop.cancel();
+            if (token !== stageToken) return;
+            mover.style.transform = '';
+            balls.forEach(b => b.setEmotion('13')); // 探出后：惊讶约 600ms
+            setTimeout(() => {
+              if (token !== stageToken) return;
+              if (onSettle) onSettle();
+            }, 600);
+          };
+        }
+
+        // 竖直沉下去，直到完全被信封/卡片挡住（欢迎页点进入的下沉动画，保持不动）
+        function sinkDown() {
+          cancelStageMotions();
+          const token = stageToken;
+          const sink = mover.animate([
+            { transform: 'translateY(0px)' },
+            { transform: `translateY(${SINK_Y}px)` }
+          ], { duration: 320, easing: 'cubic-bezier(0.5, 0, 0.75, 0.4)', fill: 'both' });
+          sink.onfinish = () => {
+            sink.cancel();
+            if (token === stageToken) mover.style.transform = `translateY(${SINK_Y}px)`; // 停在遮挡物后面
+          };
+        }
+
+        // 页面翻入/翻转动画期间布局会动：立即吸一次，再于 rAF、翻页动画结束（0.65s）、1.05s 各补吸一次。
+        // 坐标取自 offsetLeft/offsetTop（布局坐标，免疫翻页 rotateY 与页面滚动），
+        // 保证首次加载和退出登录回来两条路径走同一段代码，最终位置像素级一致、零缝隙
+        function scheduleSnap(snapFn, stageName) {
+          snapFn();
+          requestAnimationFrame(() => { if (stage === stageName) snapFn(); });
+          setTimeout(() => { if (stage === stageName) snapFn(); }, 650);
+          setTimeout(() => { if (stage === stageName) snapFn(); }, 1050);
+        }
+
+        // 阶段一·吸附：信封左上角后方——容器底部与信封上沿重叠 CLIP_LANDING(≈42px)，
+        // 重叠部分被信封自然遮住，眼睛完整露出
+        function snapToEnvelope() {
+          const env = document.querySelector('.envelope');
+          let ox, oy;
+          if (env && env.offsetWidth >= 50) {
+            ox = env.offsetLeft + 16;
+            oy = env.offsetTop - (DUO_H - CLIP_LANDING);
+          } else { // 窄桌面下信封无实体盒，退而用标题锚定
+            const t = document.querySelector('.landing-title');
+            if (!t) return;
+            ox = t.offsetLeft + 16;
+            oy = t.offsetTop - (DUO_H - CLIP_LANDING);
+          }
+          parkInstant(ox, Math.max(8, oy));
+        }
+
+        // 阶段一收尾：回到对视待机，偶尔有一只好奇(03)张望片刻
+        function landingPeek() {
+          if (stage !== 'landing') return;
+          const i = (Math.random() * 2) | 0;
+          balls[i].setEmotion('03');
+          setTimeout(() => {
+            if (stage !== 'landing') return;
+            balls[i].setEmotion('02');
+            balls[i].setGaze(i === 0 ? 0.7 : -0.7, 0.05);
+          }, 1800 + Math.random() * 800);
+          landingLookTimer = setTimeout(landingPeek, 6000 + Math.random() * 4000);
+        }
+
+        // 阶段一（欢迎页）：每次 #landing-page 变可见都走这里——先完全藏到信封后，页面稳定后播统一探出；
+        // 收尾回 02 对视 + 好奇张望；登出回来同样走这里复位
+        function stageLanding(delayMs) {
+          cancelStageMotions();
+          setStage('landing');
+          mountDuo(landingSection);
+          scheduleSnap(snapToEnvelope, 'landing');
+          balls.forEach(b => { b.clearGaze(); b.setEmotion('02'); }); // 起始：02 睁眼
+          mover.style.transform = `translateY(${SINK_Y}px)`; // 先完全藏到信封后面
+          const tk = stageToken;
+          setTimeout(() => {
+            if (tk !== stageToken || stage !== 'landing') return;
+            petPopUp(() => {
+              if (stage !== 'landing') return;
+              balls.forEach(b => b.setEmotion('02'));
+              beiBall.setGaze(0.7, 0.05);  // 两只互相对视（蓝左粉右，方向写死）
+              xiaoBall.setGaze(-0.7, 0.05);
+              landingLookTimer = setTimeout(landingPeek, 5000);
+            });
+          }, delayMs || 0);
+        }
+
+        // 阶段二·吸附：趴密码卡片——容器底部与卡片上沿重叠 CLIP_PASSWORD(≈29px)，
+        // 卡片只遮住球体下方约五分之一，眼睛和表情完整清晰露出
+        function snapToPasswordBox() {
+          const box = document.querySelector('.password-box');
+          if (!box) return;
+          parkInstant(box.offsetLeft + box.offsetWidth / 2 - DUO_W / 2, box.offsetTop - (DUO_H - CLIP_PASSWORD));
+        }
+
+        // 阶段二（密码页）：每次 #password-page 变可见都走这里——先完全藏到卡片后，页面稳定后播统一探出；
+        // 收尾切 00 闭眼装睡（ZZZ 特效保持已加强的样式）
+        function stagePassword(delayMs) {
+          cancelStageMotions();
+          setStage('password');
+          mountDuo(passwordSection);
+          scheduleSnap(snapToPasswordBox, 'password');
+          balls.forEach(b => { b.clearGaze(); b.setEmotion('02'); }); // 起始：02 睁眼
+          mover.style.transform = `translateY(${SINK_Y}px)`; // 先完全藏到卡片后面
+          const tk = stageToken;
+          setTimeout(() => {
+            if (tk !== stageToken || stage !== 'password') return;
+            petPopUp(() => {
+              if (stage !== 'password') return;
+              balls.forEach(b => b.setEmotion('00')); // 闭眼装睡
+            });
+          }, delayMs || 0);
+        }
+
+        // 密码输错（挂在 submitPassword 现有失败分支）：跟卡片一起轻抖 + 疑惑(11)，连错 3 次升级出错(34)
+        window.__petPasswordError = function () {
+          if (stage !== 'password') return;
+          wrongPwCount++;
+          replayClass(duo, 'pet-shake');
+          balls.forEach(b => b.setEmotion(wrongPwCount >= 3 ? '34' : '11'));
+          setTimeout(() => { if (stage === 'password') balls.forEach(b => b.setEmotion('00')); }, 1800); // 继续装睡
+        };
+
+        // 密码输对（挂在 submitPassword 现有成功分支）：0107→蓝球主演点头(19)，0619→粉球主演，另一只开心(10)
+        window.__petPasswordSuccess = function (identity) {
+          if (stage !== 'password') return;
+          wrongPwCount = 0;
+          const star = identity === '北斗' ? 0 : 1;
+          balls[star].setEmotion('19'); // 满意
+          replayClass(slots[star], 'pet-nod');
+          balls[1 - star].setEmotion('10'); // 开心
+        };
+
+        // 阶段三：咕噜咕噜滚回左下角常驻位——弧线位移 + 旋转 3 圈，落地压扁再弹回
+        function rollHome() {
+          if (stage !== 'landing' && stage !== 'password') return;
+          cancelStageMotions(); // 先清掉沉入/探出动画与残留 transform
+          stageToken++; // 作废旧阶段的延时回调（如探出后的惊讶/装睡节奏），防止中途改表情
+          // 挂回 body（fixed 坐标系）。此时旧 section 已隐藏量不到位置，
+          // 用上次吸附记下的视口坐标作为滚动起点，再瞬移到 CSS 常驻位
+          mountDuo(document.body);
+          duo.style.transition = 'none';
+          duo.style.left = '';
+          duo.style.top = '';
+          duo.style.bottom = '';
+          const savedPos = readSavedPos(); // 本次访问内拖到过别处：归位目标 = 拖动后的位置
+          if (savedPos) parkFree(savedPos.x, savedPos.y);
+          void duo.offsetWidth;
+          const toRect = duo.getBoundingClientRect();
+          duo.style.transition = '';
+          const dx = lastParkVX - toRect.left;
+          const dy = lastParkVY - toRect.top;
+          const turns = dx >= 0 ? -3 : 3; // 向左滚 = 逆时针
+          balls.forEach(b => b.clearGaze()); // 滚动途中保持当前表情（主演球的 19 满意 + 点头不被打断）
+          const roll = duo.animate([
+            { transformOrigin: '50% 50%', transform: `translate(${dx}px, ${dy}px) rotate(0deg)` },
+            { transformOrigin: '50% 50%', transform: `translate(${dx * 0.5}px, ${dy * 0.62 - 70}px) rotate(${turns * 180}deg)`, offset: 0.55 },
+            { transformOrigin: '50% 50%', transform: `translate(0px, 0px) rotate(${turns * 360}deg)` }
+          ], { duration: 950, easing: 'cubic-bezier(0.34, 0.8, 0.4, 1)', fill: 'both' });
+          roll.onfinish = () => {
+            roll.cancel(); // 终态与 CSS 常驻位一致，取消 fill 不留痕迹
+            // 落地果冻：压扁再弹回
+            duo.animate([
+              { transformOrigin: '50% 100%', transform: 'scale(1, 1)' },
+              { transformOrigin: '50% 100%', transform: 'scale(1.14, 0.72)', offset: 0.35 },
+              { transformOrigin: '50% 100%', transform: 'scale(0.94, 1.1)', offset: 0.7 },
+              { transformOrigin: '50% 100%', transform: 'scale(1, 1)' }
+            ], { duration: 420, easing: 'ease-out' });
+            setStage('free'); // 此后恢复点击互动与眼睛跟随
+            scheduleTheater(); // 闲置小剧场开始排期
+            flushPendingArrives(); // 剧情期间收到的到达事件补演
+            balls.forEach(b => b.setEmotion('10')); // 落地：两只都开心
+            setTimeout(() => { if (stage === 'free') balls.forEach(b => b.setEmotion('02')); }, 2000); // 约 2 秒后回待机
+          };
+        }
+
+        // 信封页点进入 → 惊讶(13) + 竖直沉进信封底下；之后密码页/首页/欢迎页显示 → 推进剧情
+        //（MutationObserver 钩 class 变化，不碰原切换逻辑；回欢迎页=复位到信封探身，反复登出登入都正确）
+        const enterBtn = document.getElementById('enter-btn');
+        if (enterBtn) {
+          enterBtn.addEventListener('click', () => {
+            if (stage !== 'landing') return;
+            balls.forEach(b => b.setEmotion('13')); // 惊讶
+            sinkDown(); // 沉下去，等密码页再换个位置探出来
+          });
+        }
+        const storyObserver = new MutationObserver((muts) => {
+          if (!theaterOn) return;
+          for (const m of muts) {
+            const el = m.target;
+            if (!el.classList || !el.classList.contains('active')) continue;
+            // 等 600ms 翻页动画稳定后再播探出（delay 620ms）
+            if (el.id === 'landing-page' && stage !== 'landing') stageLanding(620);
+            else if (el.id === 'password-page' && stage !== 'password') stagePassword(620);
+            else if (el.id === 'home-page' && stage !== 'free') rollHome();
+          }
+        });
+        ['landing-page', 'password-page', 'home-page'].forEach(id => {
+          const el = document.getElementById(id);
+          if (el) storyObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+        });
+
+        // 窗口尺寸变化时：剧情中的球按信封/卡片实时位置重新吸附；拖过的常驻位置钳回可视区
+        window.addEventListener('resize', () => {
+          if (stage === 'landing') snapToEnvelope();
+          else if (stage === 'password') snapToPasswordBox();
+          else if (stage === 'free' && duo.style.left) {
+            parkFree(parseFloat(duo.style.left) || 0, parseFloat(duo.style.top) || 0);
+            savePos();
+          }
+        });
+
+        // ==================== 板块切换过场（包装 showPage，不改原函数行为） ====================
+        const PET_SUB_PAGES = ['messages-page', 'timeline-page', 'photos-page', 'profiles-page',
+          'countdown-page', 'anniversaries-page', 'page-map', 'page-miss', 'page-wish'];
+        const origShowPage = showPage;
+        showPage = function (pageId) {
+          const from = currentPageId;
+          const r = origShowPage.apply(this, arguments);
+          if (isInteractive() && from && from !== pageId) {
+            if (PET_SUB_PAGES.indexOf(pageId) >= 0) {
+              // 进入子板块：轻轻向上蹦一下 + 好奇(03)张望，1.5s 后回待机（优先级低于事件表情）
+              startShow(2, 1500, () => {
+                replayClass(duo, 'pet-hop');
+                balls.forEach(b => b.setEmotion('03'));
+              });
+            } else if (pageId === 'home-page' && PET_SUB_PAGES.indexOf(from) >= 0) {
+              // 回首页：瞬时转身 + 蹦一下归位
+              startShow(2, 700, () => replayClass(duo, 'pet-turn-hop'));
+            }
+          }
+          return r;
+        };
+        window.showPage = showPage;
+
+        // ==================== 演出管理器（事件表情 / 板块过场 / 小剧场共用） ====================
+        // 优先级（高 → 低）：拖拽/回家滚动 99 > 点击 4 > 事件表情 3 > 板块过场 2 > 小剧场 1 > 无演出 -1
+        // 规则：同级或更高级的新演出直接覆盖旧演出；低级不打断高级；演出结束自动回 02 并重置 idle。
+        // 入场剧情链期间（欢迎页/密码页）一切让路：startShow 只在 free 阶段生效。
+        let showPrio = -1;
+        let showSeq = 0;
+        let showRevertTimer = 0;
+
+        function resetPetIdle() { balls.forEach(b => b.resetIdle()); }
+
+        function revertToIdle() { // 演出收尾：回 02 待机、清视线、清剧本位移
+          balls.forEach(b => { b.setEmotion('02'); b.clearGaze(); });
+          resetSlotOffsets();
+        }
+
+        function startShow(prio, ms, apply, revert) {
+          if (stage !== 'free') return false;   // 入场剧情期间一切让路
+          if (prio < showPrio) return false;    // 更高优先级演出进行中
+          stopTheaterAct();
+          clearTimeout(theaterTimer);
+          clearTimeout(showRevertTimer);
+          showPrio = prio;
+          const seq = ++showSeq;
+          apply();
+          resetPetIdle(); // 演出期间不进入 idle 放空/睡眠
+          showRevertTimer = setTimeout(() => {
+            if (seq !== showSeq) return;
+            showPrio = -1;
+            (revert || revertToIdle)();
+            resetPetIdle(); // 演完也重置，避免刚演完就睡着
+            scheduleTheater();
+          }, ms);
+          return true;
+        }
+
+        // ---------- 事件 → 表情剧本（钩子挂在各板块成功回调之后，操作失败不演） ----------
+        let guardFailCount = 0;        // 密码门连续失败计数：满 3 次升级 34
+        const arrivedShown = new Set(); // 倒计时到达/纪念日当天演出：每个事件每次页面访问只演一次
+        let pendingArrives = [];       // 剧情阶段收到的到达事件，归位后补演
+
+        function flushPendingArrives() {
+          if (!pendingArrives.length) return;
+          const ks = pendingArrives;
+          pendingArrives = [];
+          ks.forEach(k => window.__petReact('arrive', k));
+        }
+
+        // 操作方 = 当前登录身份对应的球（北斗→蓝球 0，笑笑→粉球 1），另一只是接收方
+        window.__petReact = function (kind, key) {
+          if (kind === 'arrive') { // 倒计时到达 / 纪念日当天：两只一起 spin(3) 甩彩带 + burst(24) 撒花
+            const k = String(key || 'x');
+            if (arrivedShown.has(k)) return;
+            if (stage !== 'free') { pendingArrives.push(k); return; } // 欢迎页/密码页先记下，归位后补演
+            arrivedShown.add(k);
+            startShow(3, 3000, () => { balls.forEach(b => { b.spin(3); b.burst(24); }); });
+            return;
+          }
+          if (stage !== 'free') return;
+          const actor = safeGetItem('identity') === '北斗' ? 0 : 1;
+          const other = 1 - actor;
+          const gazeToActor = other === 0 ? 0.7 : -0.7; // 接收方看向操作方的水平方向（蓝左粉右）
+          switch (kind) {
+            case 'send': // 发留言/回复、新增时光、上传照片：操作方开心+bounce，另一只好奇看过来
+              startShow(3, 2500, () => {
+                balls[actor].setEmotion('10');
+                balls[actor].bounce();
+                balls[other].setEmotion('03');
+                balls[other].setGaze(gazeToActor, 0);
+              });
+              break;
+            case 'add': // 新增倒计时/纪念日/心愿：操作方开心
+              startShow(3, 2200, () => balls[actor].setEmotion('10'));
+              break;
+            case 'edit': // 各板块编辑保存成功：操作方满意，另一只好奇
+              startShow(3, 2500, () => {
+                balls[actor].setEmotion('19');
+                balls[other].setEmotion('03');
+                balls[other].setGaze(gazeToActor, 0);
+              });
+              break;
+            case 'miss': // 想你电波发送成功：接收方害羞，操作方开心
+              startShow(3, 2600, () => {
+                balls[other].setEmotion('14');
+                balls[actor].setEmotion('10');
+              });
+              break;
+            case 'wishDone': // 心愿标记实现成功：两只一起任务完成 + 撒花
+              startShow(3, 3000, () => {
+                balls.forEach(b => { b.setEmotion('33'); b.burst(24); });
+              });
+              break;
+            case 'delete': // 删除成功：另一只生气瞪操作方，操作方无奈，随后一起回 02
+              startShow(3, 2600, () => {
+                balls[other].setEmotion('21');
+                balls[other].setGaze(gazeToActor, 0);
+                balls[actor].setEmotion('18');
+              });
+              break;
+            case 'guardFail': // 密码门校验失败：两只疑惑 + 抖一下，连续失败 3 次升级出错
+              guardFailCount++;
+              startShow(3, 2200, () => {
+                replayClass(duo, 'pet-shake');
+                balls.forEach(b => b.setEmotion(guardFailCount >= 3 ? '34' : '11'));
+              });
+              break;
+            case 'guardOk': // 密码门校验通过：操作方满意
+              guardFailCount = 0;
+              startShow(3, 2000, () => balls[actor].setEmotion('19'));
+              break;
+          }
+        };
+
+        // ---------- 整体拖拽（仅 free 阶段；两只球永远作为 #pet-duo 整体移动） ----------
+        const PET_POS_KEY = 'petDuoPos'; // sessionStorage：本次访问内记住拖动位置，刷新页面即失效
+        let dragInfo = null;
+        let suppressClickUntil = 0;
+        let clickTimer = 0;
+
+        function readSavedPos() {
+          try {
+            const p = JSON.parse(sessionStorage.getItem(PET_POS_KEY) || 'null');
+            return (p && isFinite(p.x) && isFinite(p.y)) ? p : null;
+          } catch (e) { return null; }
+        }
+        function savePos() {
+          try { sessionStorage.setItem(PET_POS_KEY, JSON.stringify({ x: parseFloat(duo.style.left) || 0, y: parseFloat(duo.style.top) || 0 })); } catch (e) {}
+        }
+        function clearSavedPos() { try { sessionStorage.removeItem(PET_POS_KEY); } catch (e) {} }
+
+        function parkFree(x, y) { // free 阶段定位（容器在 body 下，fixed 坐标 = 视口坐标；钳在可视区内）
+          const w = duo.offsetWidth || DUO_W, h = duo.offsetHeight || DUO_H;
+          const nx = Math.min(Math.max(x, 0), Math.max(0, innerWidth - w));
+          const ny = Math.min(Math.max(y, 0), Math.max(0, innerHeight - h));
+          duo.style.left = nx + 'px';
+          duo.style.top = ny + 'px';
+          duo.style.bottom = 'auto';
+        }
+
+        slots.forEach(slot => {
+          slot.addEventListener('pointerdown', (e) => {
+            if (!isInteractive() || dragInfo) return;
+            const r = duo.getBoundingClientRect();
+            dragInfo = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+            if (slot.setPointerCapture) { try { slot.setPointerCapture(e.pointerId); } catch (err) {} }
+          });
+        });
+        window.addEventListener('pointermove', (e) => {
+          if (!dragInfo || e.pointerId !== dragInfo.id) return;
+          const dx = e.clientX - dragInfo.sx, dy = e.clientY - dragInfo.sy;
+          if (!dragInfo.moved) {
+            if (Math.abs(dx) + Math.abs(dy) < 6) return; // 6px 内视为单击，不进拖拽
+            dragInfo.moved = true;
+            // 拖动开始：打断一切演出，两只慌张(17)
+            stopTheaterAct();
+            clearTimeout(theaterTimer);
+            clearTimeout(showRevertTimer);
+            showSeq++;
+            showPrio = 99;
+            balls.forEach(b => { b.clearGaze(); b.setEmotion('17'); });
+            resetPetIdle();
+          }
+          parkFree(dragInfo.ox + dx, dragInfo.oy + dy);
+          // 果冻拉伸：按拖动主方向轻微形变（横向拖 → 拉宽压扁；纵向拖 → 拉高收窄）
+          mover.style.transform = Math.abs(dx) >= Math.abs(dy) ? 'scale(1.05, 0.94)' : 'scale(0.94, 1.05)';
+        }, { passive: true });
+        const endDrag = (e) => {
+          if (!dragInfo || e.pointerId !== dragInfo.id) return;
+          const moved = dragInfo.moved;
+          dragInfo = null;
+          if (!moved) return;
+          suppressClickUntil = performance.now() + 450; // 吞掉松手后的残余 click
+          mover.style.transform = '';
+          replayClass(mover, 'pet-land'); // 松手小幅落地回弹
+          savePos();                      // 停在松手的位置，不往下掉也不自动回去
+          showPrio = -1;
+          showSeq++;
+          revertToIdle();
+          resetPetIdle();
+          scheduleTheater();
+        };
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+
+        // 双击任意一只球：两只一起用滚动动画（位移+旋转）滚回初始左下角贴底位，并清除位置记录
+        function rollBackHome() {
+          if (!isInteractive()) return;
+          stopTheaterAct();
+          clearTimeout(theaterTimer);
+          clearTimeout(showRevertTimer);
+          showSeq++;
+          showPrio = 99;
+          clearSavedPos();
+          balls.forEach(b => b.clearGaze());
+          const fromRect = duo.getBoundingClientRect();
+          duo.style.transition = 'none';
+          duo.style.left = '';
+          duo.style.top = '';
+          duo.style.bottom = '';
+          void duo.offsetWidth;
+          const toRect = duo.getBoundingClientRect();
+          duo.style.transition = '';
+          const dx = fromRect.left - toRect.left;
+          const dy = fromRect.top - toRect.top;
+          const turns = dx >= 0 ? -2 : 2; // 向左滚 = 逆时针
+          const roll = duo.animate([
+            { transformOrigin: '50% 50%', transform: `translate(${dx}px, ${dy}px) rotate(0deg)` },
+            { transformOrigin: '50% 50%', transform: `translate(${dx * 0.5}px, ${dy * 0.62 - 60}px) rotate(${turns * 180}deg)`, offset: 0.55 },
+            { transformOrigin: '50% 50%', transform: `translate(0px, 0px) rotate(${turns * 360}deg)` }
+          ], { duration: 850, easing: 'cubic-bezier(0.34, 0.8, 0.4, 1)', fill: 'both' });
+          roll.onfinish = () => {
+            roll.cancel(); // 终态与 CSS 常驻位一致，取消 fill 不留痕迹
+            duo.animate([ // 落地果冻：压扁再弹回
+              { transformOrigin: '50% 100%', transform: 'scale(1, 1)' },
+              { transformOrigin: '50% 100%', transform: 'scale(1.12, 0.78)', offset: 0.35 },
+              { transformOrigin: '50% 100%', transform: 'scale(0.95, 1.08)', offset: 0.7 },
+              { transformOrigin: '50% 100%', transform: 'scale(1, 1)' }
+            ], { duration: 400, easing: 'ease-out' });
+            showPrio = -1;
+            const seq = ++showSeq;
+            balls.forEach(b => b.setEmotion('10')); // 到家：开心片刻后回待机
+            showRevertTimer = setTimeout(() => {
+              if (seq !== showSeq || stage !== 'free') return;
+              revertToIdle();
+              resetPetIdle();
+              scheduleTheater();
+            }, 1600);
+            resetPetIdle();
+            scheduleTheater();
+          };
+        }
+
+        // 单击卖萌：被点的球 spin(3) 甩彩带 + 随机卖萌，另一只好奇看向它，2.5s 后双双恢复
+        function singleClickCute(i) {
+          startShow(4, 2500, () => {
+            const me = balls[i];
+            const other = balls[1 - i];
+            me.spin(3);
+            me.setEmotion(CUTE_EMOTIONS[(Math.random() * CUTE_EMOTIONS.length) | 0]);
+            other.setEmotion('03'); // 好奇
+            other.setGaze(i === 0 ? 0.7 : -0.7, 0); // 蓝左粉右，互相看向对方
+          });
+        }
+
+        // ---------- 闲置小剧场（仅 free 阶段排期；PET_CONFIG.theater=false 整体关闭） ----------
+        let theaterTimer = 0;
+        let theaterStepTimers = [];
+        let kissCount = 0; // 亲亲剧本每次页面访问最多 3 次
+
+        function scheduleTheater() {
+          clearTimeout(theaterTimer);
+          if (!theaterOn || stage !== 'free' || showPrio !== -1) return;
+          theaterTimer = setTimeout(runTheaterAct, 15000 + Math.random() * 10000); // 15~25s 随机间隔
+        }
+
+        function actStep(ms, fn) { // 剧本分步：带序号与优先级守卫，被打断即失效
+          const seq = showSeq;
+          theaterStepTimers.push(setTimeout(() => {
+            if (seq === showSeq && showPrio === 1) fn();
+          }, ms));
+        }
+
+        function stopTheaterAct() {
+          theaterStepTimers.forEach(clearTimeout);
+          theaterStepTimers = [];
+          resetSlotOffsets();
+        }
+
+        function resetSlotOffsets() {
+          slots.forEach(s => { s.style.transform = ''; });
+        }
+
+        function spawnHeart() { // 自绘小爱心粒子：从两球中间上方飘起淡出
+          const heart = document.createElement('div');
+          heart.className = 'pet-heart';
+          heart.innerHTML = '<svg viewBox="0 0 32 32"><path d="M16 28C7 21 3 16 3 10.5 3 6.4 6.4 3 10.5 3 13 3 15.2 4.3 16 6.2 16.8 4.3 19 3 21.5 3 25.6 3 29 6.4 29 10.5 29 16 25 21 16 28Z" fill="#e38aa5" stroke="#be506f" stroke-width="1.5"/></svg>';
+          duo.appendChild(heart);
+          heart.addEventListener('animationend', () => heart.remove(), { once: true });
+        }
+
+        function runTheaterAct() {
+          if (!theaterOn || stage !== 'free' || showPrio !== -1) return;
+          if (balls.some(b => b.emotionId === '00')) { scheduleTheater(); return; } // 已进入睡眠：暂停排期
+          const pool = ['gazeShy', 'chase'];
+          if (kissCount < 3) pool.push('kiss'); // 亲亲每次访问最多 3 次
+          const pick = pool[(Math.random() * pool.length) | 0];
+          if (pick === 'gazeShy') {
+            // 对视害羞：互相看向对方几秒，然后一起害羞
+            startShow(1, 3600, () => {
+              beiBall.setGaze(0.7, 0.05);
+              xiaoBall.setGaze(-0.7, 0.05);
+              actStep(1800, () => balls.forEach(b => b.setEmotion('14')));
+            });
+          } else if (pick === 'chase') {
+            // 追逐打闹：一只蹦一下凑过去，另一只慌张躲开，然后两只开心和好
+            const i = (Math.random() * 2) | 0;
+            const j = 1 - i;
+            startShow(1, 3200, () => {
+              balls[i].bounce();
+              slots[i].style.transform = `translateX(${i === 0 ? 30 : -30}px)`;
+              slots[j].style.transform = `translateX(${j === 0 ? -22 : 22}px)`;
+              balls[j].setEmotion('17');
+              balls[j].setGaze(j === 0 ? 0.7 : -0.7, 0);
+              actStep(1000, () => {
+                resetSlotOffsets();
+                balls.forEach(b => { b.setEmotion('10'); b.clearGaze(); });
+              });
+            });
+          } else {
+            // 亲亲：慢慢靠拢贴上，一起害羞，上方飘起一颗小爱心
+            kissCount++;
+            startShow(1, 3400, () => {
+              balls.forEach(b => b.setEmotion('14'));
+              beiBall.setGaze(0.5, 0.1);
+              xiaoBall.setGaze(-0.5, 0.1);
+              beiSlot.style.transform = 'translateX(28px)';
+              xiaoSlot.style.transform = 'translateX(-28px)';
+              actStep(700, spawnHeart);
+              actStep(1900, () => resetSlotOffsets());
+            });
+          }
+        }
+
+        // ---------- 按当前所在页决定起点 ----------
+        const activeSection = document.querySelector('section.active');
+        const activeId = activeSection ? activeSection.id : '';
+        if (theaterOn && activeId === 'landing-page') {
+          stageLanding(0); // 首次/刷新进欢迎页：页面已稳定，立刻播探出
+        } else if (theaterOn && activeId === 'password-page') {
+          stagePassword(0);
+        } else {
+          mountDuo(document.body);
+          setStage('free'); // 老用户直进首页等情况：不演剧情，直接归位左下角
+          const savedPos = readSavedPos(); // 本次访问内拖到过别处：恢复到拖动后的位置
+          if (savedPos) parkFree(savedPos.x, savedPos.y);
+          scheduleTheater();
+          flushPendingArrives();
+        }
+        requestAnimationFrame(() => duo.classList.add('pet-show'));
+      }
+    })();
     
     // ===== 手机端星空背景 =====
     (function () {
