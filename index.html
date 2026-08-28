@@ -5,6 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>北笑南欢 | 恋爱纪念</title>
   <meta name="description" content="北笑南欢 — 我们的恋爱纪念空间">
+
+  <!-- PWA：添加到主屏幕/安装应用后为无地址栏的全屏独立窗口 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#171e33">
+  <!-- iOS：Safari「添加到主屏幕」只认 apple meta 与 apple-touch-icon，不读 manifest -->
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="北笑南欢">
   
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -440,6 +449,28 @@
     
     .password-error.show {
       opacity: 1;
+    }
+    
+    /* 记住我勾选行：进入按钮上方一行小字，双端通用（桌面信纸/手机星空下都是深色文字） */
+    .remember-me-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: rgba(45, 45, 90, 0.66);
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    
+    .remember-me-row input {
+      width: 15px;
+      height: 15px;
+      margin: 0;
+      accent-color: #be506f;
+      cursor: pointer;
     }
     
     #password-submit {
@@ -5965,6 +5996,10 @@
         <p class="password-hint">请输入我们的密码</p>
         <input type="password" class="input password-input" id="password-input" placeholder="••••" maxlength="4" inputmode="numeric" autocomplete="off">
         <div class="password-error" id="password-error">这不是我们的密码哦～</div>
+        <label class="remember-me-row font-wenkai" for="remember-me">
+          <input type="checkbox" id="remember-me" checked>
+          <span>记住我，72 小时内免密进入</span>
+        </label>
         <button class="btn btn-primary" id="password-submit">进入</button>
       </div>
     </section>
@@ -6855,7 +6890,9 @@
     async function checkAuth() {
       await refreshCurrentUser();
       const id = safeGetItem('identity');
-      if (!id) {
+      // 免密进入：identity 存在且 loginExpireAt 未过期；老用户本地无 loginExpireAt → 视为过期，重新输一次密码即可
+      const expireAt = parseInt(safeGetItem('loginExpireAt') || '0', 10) || 0;
+      if (!id || !expireAt || Date.now() > expireAt) {
         showPage('landing-page');
       } else {
         initHome();
@@ -11555,6 +11592,9 @@
       }
       
       safeSetItem('identity', cred.identity);
+      // 记住我：勾选 → 72 小时内免密进入；未勾选 → 过期时间记为当前时刻，本次会话内正常用，下次打开需重新输密码
+      const rememberMe = document.getElementById('remember-me');
+      safeSetItem('loginExpireAt', String(Date.now() + (rememberMe && rememberMe.checked ? 72 * 3600 * 1000 : 0)));
       passwordInput.value = '';
       passwordError.classList.remove('show');
       if (typeof window.__petPasswordSuccess === 'function') window.__petPasswordSuccess(cred.identity); // 小宠物：主演球点头致意
@@ -11640,6 +11680,7 @@
     
     document.getElementById('logout-btn').addEventListener('click', async () => {
       safeRemoveItem('identity');
+      safeRemoveItem('loginExpireAt'); // 退出登录：免密进入资格一并清除
       currentUser = null;
       if (supabase) {
         try {
@@ -12858,6 +12899,15 @@
       startIfMobile();
     })();
   });
+  </script>
+  <script>
+    // PWA：注册 Service Worker（离线缓存与 App 化）；仅 https/localhost 下注册，失败静默降级
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js') // 相对路径：部署在子路径 /beixiaonanhuan/ 下也能正确命中
+          .catch(err => console.warn('Service Worker 注册失败（已静默降级）：', err));
+      });
+    }
   </script>
 </body>
 </html>
