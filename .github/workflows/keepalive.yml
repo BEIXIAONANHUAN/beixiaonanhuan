@@ -1,0 +1,126 @@
+name: Supabase Keepalive
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: supabase-keepalive
+  cancel-in-progress: false
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Extract Supabase config from index.html
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SUPABASE_URL=$(sed -n -E "s/.*const SUPABASE_URL[[:space:]]*=[[:space:]]*['\"](https:\/\/[a-z0-9-]+\.supabase\.co)['\"].*/\1/p" index.html | head -n 1)
+          SUPABASE_KEY=$(sed -n -E "s/.*const SUPABASE_KEY[[:space:]]*=[[:space:]]*['\"]([^'\"]+)['\"].*/\1/p" index.html | head -n 1)
+          SUPABASE_TABLE=$(sed -n -E "s/.*\.from\(['\"]([A-Za-z_][A-Za-z0-9_]*)['\"]\).*/\1/p" index.html | head -n 1)
+
+          if [[ -z "$SUPABASE_URL" || -z "$SUPABASE_KEY" || -z "$SUPABASE_TABLE" ]]; then
+            echo "::error::Could not extract the Supabase URL, key, and table name from index.html."
+            exit 1
+          fi
+
+          case "$SUPABASE_KEY" in
+            eyJ*|sb_publishable_*) ;;
+            *)
+              echo "::error::The extracted SUPABASE_KEY has an unsupported format."
+              exit 1
+              ;;
+          esac
+
+          echo "::add-mask::$SUPABASE_KEY"
+          echo "Extracted Supabase URL: $SUPABASE_URL"
+          echo "Extracted read-only table: $SUPABASE_TABLE"
+          {
+            echo "SUPABASE_URL=$SUPABASE_URL"
+            echo "SUPABASE_KEY=$SUPABASE_KEY"
+            echo "SUPABASE_TABLE=$SUPABASE_TABLE"
+          } >> "$GITHUB_ENV"
+
+      - name: Ping Supabase with a read-only query
+        id: ping
+        shell: bash
+        run: |
+          set -uo pipefail
+
+          RUN_TIMESTAMP=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          set +e
+          HTTP_STATUS=$(curl --silent --show-error \
+            --connect-timeout 15 --max-time 45 \
+            --request GET \
+            --output /dev/null \
+            --write-out '%{http_code}' \
+            "$SUPABASE_URL/rest/v1/$SUPABASE_TABLE?select=id&limit=1" \
+            --header "apikey: $SUPABASE_KEY" \
+            --header "Authorization: Bearer $SUPABASE_KEY")
+          CURL_EXIT=$?
+          set -e
+
+          if ! [[ "$HTTP_STATUS" =~ ^[0-9]{3}$ ]]; then
+            HTTP_STATUS=000
+          fi
+
+          PING_RESULT=success
+          if [[ "$CURL_EXIT" -ne 0 || "$HTTP_STATUS" != "200" ]]; then
+            PING_RESULT=failure
+          fi
+
+          {
+            echo "RUN_TIMESTAMP=$RUN_TIMESTAMP"
+            echo "PING_HTTP_STATUS=$HTTP_STATUS"
+            echo "PING_RESULT=$PING_RESULT"
+          } >> "$GITHUB_ENV"
+
+          echo "Read-only GET /rest/v1/$SUPABASE_TABLE?select=id&limit=1"
+          echo "HTTP status: $HTTP_STATUS; curl exit: $CURL_EXIT; result: $PING_RESULT"
+
+          if [[ "$PING_RESULT" != "success" ]]; then
+            echo "::error::Supabase keepalive ping failed. Check the project status in the Supabase Dashboard."
+            exit 1
+          fi
+
+      - name: Update heartbeat
+        if: always() && steps.ping.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > HEARTBEAT.txt <<EOF
+          北笑南欢 / Supabase Keepalive Heartbeat
+
+          用途：此文件由 .github/workflows/keepalive.yml 每日自动更新并提交，用于保持仓库活跃，避免 GitHub 因连续 60 天无仓库活动而停用 scheduled workflows。
+          此文件无实际网站功能，不包含 Supabase 凭据。
+
+          Last run (UTC): $RUN_TIMESTAMP
+          Read-only request: GET /rest/v1/$SUPABASE_TABLE?select=id&limit=1
+          Ping result: HTTP $PING_HTTP_STATUS ($PING_RESULT)
+          EOF
+
+      - name: Commit and push heartbeat
+        if: always() && steps.ping.outcome != 'skipped'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add HEARTBEAT.txt
+          if git diff --cached --quiet; then
+            echo "Heartbeat is unchanged; no commit is needed."
+            exit 0
+          fi
+          git commit -m "chore: heartbeat $(date -u +'%Y-%m-%d')"
+          git push origin HEAD:main
